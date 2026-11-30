@@ -381,6 +381,74 @@ curl -X DELETE \
 
 ---
 
+### Bulk Update (Find and Update Many Configs)
+
+```
+POST /config/:basePath/___bulk-update
+```
+
+Updates one or more properties across many configs in a single request. This is the API behind the UI's "update to" field in Advanced search. On the git storage backend the whole request is **one commit and one push** (the commit message lists every file changed), which is far faster than updating configs one at a time with `PUT`/`PATCH`, where each call makes its own commit and push.
+
+Requires `write` permission on **every** path in the request. If any path is not writable the whole request is rejected with `403` and nothing is changed.
+
+**Request body:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `paths` | string[] | Full config paths to consider (1 to 100). Each must be `basePath` or beneath it. |
+| `filters` | object | `property: value` pairs (dot notation allowed). A config is only updated if **all** match, using the same matching rules as [query-parameter filtering](#filtering-with-query-parameters). Required and non-empty. |
+| `set` | object | `property: new value` pairs (dot notation allowed). Values may be strings, numbers or booleans. Required and non-empty. |
+
+Each config is re-read and re-checked against `filters` while the server holds its storage lock, so a config that changed after you searched is skipped rather than overwritten. A config is also skipped if it does not exist, a property in `set` is absent (bulk update never creates properties), or the new values equal the current ones.
+
+If the existing value is a number or boolean and the new value is text that fits (e.g. `"8080"` for a number, `"false"` for a boolean), the existing type is kept. Otherwise the value is stored as given.
+
+**Request:**
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "paths": ["/config/pipes/a", "/config/pipes/b", "/config/pipes/c"],
+    "filters": { "pipeline": "Kafka" },
+    "set": { "pipeline": "Kafka2" }
+  }' \
+  http://localhost:3000/config/pipes/___bulk-update
+```
+
+**Response (200):**
+```json
+{
+  "updated": ["/config/pipes/a", "/config/pipes/b"],
+  "skipped": ["/config/pipes/c"],
+  "revision": "a1b2c3d4e5f6789...",
+  "message": "Updated 2 of 3 configurations"
+}
+```
+
+`revision` is the commit that contains the changes (git storage only; `null` on other backends or when nothing was updated). Cache invalidation, change notifications and dependent `___import` updates happen for every updated path, exactly as for a normal write.
+
+**Finding the paths to update:** use the filter query on the base path with `raw=true`, then send the resulting paths in batches.
+
+```bash
+# 1. Find configs under /config/pipes where pipeline=Kafka
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:3000/config/pipes?pipeline=Kafka&raw=true"
+
+# 2. Send the matching paths to ___bulk-update in batches of 50
+```
+
+**Batching:** each request is one commit, and a request is limited to 100 paths. For large updates send batches of about 50 paths; the UI does this and uses each batch's response to drive its progress indicator. A failed batch does not affect batches already committed, so it is safe to re-run (configs already updated no longer match `filters` and are skipped).
+
+**Errors:**
+
+| Code | When |
+|------|------|
+| 400 | Invalid body: empty or oversized `paths`, a path outside `basePath` or containing `.`/`..`/empty segments, or missing/invalid `filters` or `set` |
+| 403 | No `write` permission for one or more paths (nothing is updated) |
+
+---
+
 ## Concurrency Control (Optimistic Locking)
 
 When using the git storage backend, the API supports optimistic locking via revision tracking. This prevents lost updates when multiple clients modify the same config.

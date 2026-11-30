@@ -240,6 +240,23 @@ export async function putNode(path, data, options = {}) {
   return { data, revision };
 }
 
+export async function bulkUpdateNodes(paths, transform, options = {}) {
+  const backend = getStorage();
+  const { updated, skipped, revision } = await backend.bulkUpdate(paths, transform, options);
+
+  for (const { path } of updated) {
+    invalidateCacheForPath(path);
+  }
+  for (const { path, data } of updated) {
+    await notifyChange('update', path, data, revision);
+  }
+  if (updated.length > 0) {
+    await notifyDependents(updated.map((u) => u.path));
+  }
+
+  return { updated: updated.map((u) => u.path), skipped, revision };
+}
+
 export async function deleteSubtree(basePath, options = {}) {
   const backend = getStorage();
 

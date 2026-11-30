@@ -12,12 +12,14 @@ import {
   putNode,
   deleteSubtree,
   promoteNode,
+  bulkUpdateNodes,
 } from '../services/configService.js';
 import { ConflictError } from '../storage/interface.js';
 import { hasWildcard } from '../storage/interface.js';
 import { getStorage } from '../storage/index.js';
 import { resolveImports } from '../services/importResolver.js';
 import { ImportError } from '../utils/imports.js';
+import { parseBulkUpdateBody, buildBulkTransform } from '../utils/bulkUpdate.js';
 
 function getAuthorOptions(request) {
   const storage = getStorage();
@@ -328,6 +330,36 @@ export default async function configRoutes(fastify) {
         }
         throw err;
       }
+    }
+
+    // Bulk update: POST /config/<base>/___bulk-update
+    if (request.configPath.endsWith('/___bulk-update')) {
+      const basePath = request.configPath.replace(/\/___bulk-update$/, '');
+      const parsed = parseBulkUpdateBody(request.body, basePath);
+      if (parsed.error) {
+        return reply.code(400).send({ error: 'Bad Request', message: parsed.error });
+      }
+
+      // All-or-nothing: one unauthorized path rejects the whole batch
+      const denied = parsed.paths.find((p) => !checkAuthzForPath(request.user, p, 'write'));
+      if (denied) {
+        return reply.code(403).send({
+          error: 'Forbidden',
+          message: `Access denied: no write permission for path ${denied}`,
+        });
+      }
+
+      const result = await bulkUpdateNodes(
+        parsed.paths,
+        buildBulkTransform(parsed.filters, parsed.set),
+        getAuthorOptions(request),
+      );
+      return {
+        updated: result.updated,
+        skipped: result.skipped,
+        revision: result.revision,
+        message: `Updated ${result.updated.length} of ${parsed.paths.length} configurations`,
+      };
     }
 
     return mergeHandler(request, reply);
