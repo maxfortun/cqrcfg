@@ -1,5 +1,12 @@
 # Releases
 
+## v1.0.0-build.44 — 2026-11-30
+
+- Bulk update API: `POST /config/<base>/___bulk-update` updates properties across many configs in one request (max 100 paths). Each config is re-checked against the filters under the storage lock, value types are kept, and write permission is required on every path. The git backend makes one commit and push per request, with a message listing every file changed; other backends update one config at a time. Documented in `API_USAGE.md`
+- Property search can update values (Web UI): an "update to" field on each property=value row turns the button into Update, with a confirmation dialog showing the number of entries and the new value, updates sent in batches of 50, and a progress bar
+- Property search highlights matched fields in the editor and scrolls to the first match
+- Sidebar divider is now draggable (width is remembered, double-click resets, arrow keys resize)
+
 ## v1.0.0-build.43 — 2026-11-24
 
 - Faster config finding (Web UI): live, case-insensitive filter over the current list with match highlighting and counts (`/` focuses it, arrow keys and Enter navigate), natural sort order, compact rows with truncated names, and the server-side key/JSONPath/property filters collapsed under "Advanced search"
