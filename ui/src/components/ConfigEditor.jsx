@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import './ConfigEditor.css';
 import './Modal.css';
 import { PromoteButton } from './PromoteButton';
@@ -13,7 +13,7 @@ const NEW_FIELD_TYPES = {
   array: [],
 };
 
-export function ConfigEditor({ path, data, onSave, onForceSave, onDelete, onPromote, onReload, onPreview, onClose, onDirtyChange, canWrite, remoteChange, newConfig }) {
+export function ConfigEditor({ path, data, onSave, onForceSave, onDelete, onPromote, onReload, onPreview, onClose, onDirtyChange, canWrite, remoteChange, newConfig, highlightKeys = [] }) {
   const [editMode, setEditMode] = useState('form'); // 'form' or 'json'
   const [jsonText, setJsonText] = useState('');
   const [formData, setFormData] = useState({});
@@ -81,6 +81,24 @@ export function ConfigEditor({ path, data, onSave, onForceSave, onDelete, onProm
       setDrafts({});
     }
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fields found by the active property search: highlighted, and the first one
+  // is scrolled into view once per config/search (not on every keystroke).
+  const highlightTops = new Set(highlightKeys.map((k) => k.split('.')[0]));
+  const scrolledFor = useRef(null);
+  useEffect(() => {
+    if (tab !== 'form' || highlightTops.size === 0) {
+      scrolledFor.current = null;
+      return;
+    }
+    const signature = `${path}|${highlightKeys.join(',')}`;
+    if (scrolledFor.current === signature) return;
+    const el = document.querySelector('.form-field.field-match');
+    if (!el) return;
+    scrolledFor.current = signature;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  });
 
   // Let the parent know about unsaved changes so it can guard navigation
   useEffect(() => {
@@ -208,7 +226,7 @@ export function ConfigEditor({ path, data, onSave, onForceSave, onDelete, onProm
     const draft = drafts[key];
 
     return (
-      <div key={key} className="form-field">
+      <div key={key} className={`form-field${highlightTops.has(key) ? ' field-match' : ''}`}>
         <label>
           <span className="field-key">{key}</span>
           <span className="field-type">{typeLabel}</span>

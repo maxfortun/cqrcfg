@@ -179,33 +179,45 @@ button.btn-delete:hover:not(:disabled) {
 }
 
 .sidebar {
+  flex: none;
   width: 300px;
   min-width: 200px;
-  max-width: 600px;
+  max-width: 800px;
   background: var(--bg-secondary);
-  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   position: relative;
-  resize: horizontal;
   overflow: hidden;
   min-height: 0;
 }
 
-.sidebar::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 4px;
-  height: 100%;
+/* Draggable divider between sidebar and content */
+.sidebar-resizer {
+  flex: none;
+  width: 5px;
+  margin-left: -2px;
+  margin-right: -2px;
+  position: relative;
+  z-index: 1;
   cursor: col-resize;
-  background: transparent;
+  touch-action: none;
+  background: var(--border);
+  background-clip: content-box;
+  padding: 0 2px;
+  box-sizing: content-box;
 }
 
-.sidebar:hover::after {
+.sidebar-resizer:hover,
+.sidebar-resizer:focus-visible,
+body.is-resizing .sidebar-resizer {
   background: var(--accent);
-  opacity: 0.3;
+  background-clip: content-box;
+  outline: none;
+}
+
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .content {

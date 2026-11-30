@@ -164,6 +164,20 @@ export const api = {
     return res.json();
   },
 
+  // Update many configs under basePath in one request (one commit on the git
+  // backend). The server re-checks `filters` per document and keeps value types.
+  async bulkUpdate(basePath, paths, filters, set, token) {
+    const url = `${API_BASE}${basePath}/___bulk-update`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(token), 'Content-Type': 'application/json' },
+      credentials: isProxyAuthMode ? 'include' : 'same-origin',
+      body: JSON.stringify({ paths, filters, set }),
+    });
+    const res = await handleResponse(response);
+    return res.json();
+  },
+
   async deleteConfig(path, token) {
     const url = `${API_BASE}${path}`;
     const response = await fetch(url, {

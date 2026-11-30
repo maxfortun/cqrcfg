@@ -65,6 +65,12 @@ function App() {
   const [dirty, setDirty] = useState(false); // editor has unsaved changes
   const [dialog, setDialog] = useState(null); // confirm dialog being shown
   const [toast, setToast] = useState(null); // { message, kind }
+  // Sidebar width, draggable via the divider and remembered between visits
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = Number(localStorage.getItem('cqrcfg_sidebar_width'));
+    return Number.isFinite(saved) && saved >= 200 && saved <= 800 ? saved : 300;
+  });
+  const [highlightKeys, setHighlightKeys] = useState([]); // properties found by the active property search
 
   // Auto-dismiss toasts
   useEffect(() => {
@@ -284,6 +290,55 @@ function App() {
     }
   };
 
+  // After a bulk "search and replace": report, refresh the list, and refresh
+  // the open config unless that would discard unsaved edits.
+  const handleReplaceComplete = async ({ updated, skipped, failed }) => {
+    const parts = [`Updated ${updated.length} ${updated.length === 1 ? 'entry' : 'entries'}`];
+    if (skipped.length) parts.push(`${skipped.length} skipped`);
+    if (failed.length) parts.push(`${failed.length} failed`);
+    setToast({ message: parts.join(', '), kind: failed.length ? 'error' : 'success' });
+
+    await loadPaths(currentPath);
+    if (selectedPath && updated.includes(selectedPath)) {
+      if (dirty) {
+        setToast({ message: `${parts.join(', ')}. ${selectedPath} has unsaved edits and was not reloaded.`, kind: 'error' });
+      } else {
+        await loadConfig(selectedPath);
+      }
+    }
+  };
+
+  const clampSidebar = (w) => Math.min(800, Math.max(200, w));
+
+  const startSidebarResize = (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+    let latest = startWidth;
+    document.body.classList.add('is-resizing');
+    const onMove = (ev) => {
+      latest = clampSidebar(startWidth + ev.clientX - startX);
+      setSidebarWidth(latest);
+    };
+    const onUp = () => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.body.classList.remove('is-resizing');
+      localStorage.setItem('cqrcfg_sidebar_width', String(latest));
+    };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+  };
+
+  // Keyboard: arrows resize in 20px steps
+  const onSidebarHandleKeyDown = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = clampSidebar(sidebarWidth + (e.key === 'ArrowRight' ? 20 : -20));
+    setSidebarWidth(next);
+    localStorage.setItem('cqrcfg_sidebar_width', String(next));
+  };
+
   const reloadConfig = async () => {
     if (selectedPath) {
       setRemoteChange(null);
@@ -423,7 +478,7 @@ function App() {
       {loading && <div className="loading-bar" />}
 
       <main className="app-main">
-        <aside className="sidebar">
+        <aside className="sidebar" style={{ width: sidebarWidth }}>
           <ConfigBrowser
             currentPath={currentPath}
             paths={paths}
@@ -434,8 +489,24 @@ function App() {
             onCreateNew={(path, data) => guardUnsaved(() => createConfig(path, data))}
             token={token}
             canWrite={canWriteCurrentPath}
+            onReplaceComplete={handleReplaceComplete}
+            onHighlightChange={setHighlightKeys}
           />
         </aside>
+
+        <div
+          className="sidebar-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          aria-valuenow={sidebarWidth}
+          aria-valuemin={200}
+          aria-valuemax={800}
+          tabIndex={0}
+          onPointerDown={startSidebarResize}
+          onKeyDown={onSidebarHandleKeyDown}
+          onDoubleClick={() => { setSidebarWidth(300); localStorage.removeItem('cqrcfg_sidebar_width'); }}
+        />
 
         <section className="content">
           {selectedPath ? (
@@ -459,6 +530,7 @@ function App() {
               canWrite={canWriteSelectedPath}
               remoteChange={remoteChange}
               newConfig={newConfig}
+              highlightKeys={highlightKeys}
             />
           ) : (
             <div className="placeholder">

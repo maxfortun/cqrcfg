@@ -319,3 +319,10 @@
   border: 1px solid var(--border);
   color: var(--text-primary);
 }
+
+/* Field found by the active property search */
+.form-field.field-match {
+  background: rgba(255, 193, 7, 0.28);
+  outline: 2px solid rgba(255, 193, 7, 0.7);
+  outline-offset: -2px;
+}
