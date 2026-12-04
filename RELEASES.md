@@ -1,5 +1,9 @@
 # Releases
 
+## v1.0.0-build.45 — 2026-12-04
+
+- CORS support for the API via `@fastify/cors`, controlled by the new `CORS_ORIGINS` (comma-separated allowlist or `*`, default `*`) and `CORS_METHODS` (default `GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS`) environment variables. Only needed when a browser calls the API directly from another origin; the UI's `/api` proxy is same-origin and unaffected
+
 ## v1.0.0-build.44 — 2026-11-30
 
 - Bulk update API: `POST /config/<base>/___bulk-update` updates properties across many configs in one request (max 100 paths). Each config is re-checked against the filters under the storage lock, value types are kept, and write permission is required on every path. The git backend makes one commit and push per request, with a message listing every file changed; other backends update one config at a time. Documented in `API_USAGE.md`
