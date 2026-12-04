@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import cors from '@fastify/cors';
 import { config, validateConfig } from './config.js';
 import { logger, loggerConfig } from './logger/index.js';
 import { initStorage, closeStorage } from './storage/index.js';
@@ -20,6 +21,12 @@ async function main() {
   const fastify = Fastify({
     logger: loggerConfig,
     bodyLimit: 1048576, // 1MB
+  });
+
+  // CORS: configurable via CORS_ORIGINS / CORS_METHODS (default: any origin, all methods)
+  await fastify.register(cors, {
+    origin: config.cors.origins.includes('*') ? true : config.cors.origins,
+    methods: config.cors.methods,
   });
 
   // Health check endpoint (no auth required)

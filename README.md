@@ -397,6 +397,8 @@ The service uses [Pino](https://getpino.io) for structured JSON logging. By defa
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `CORS_ORIGINS` | `*` | Comma-separated allowed CORS origins, or `*` for any origin |
+| `CORS_METHODS` | `GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS` | Comma-separated allowed CORS methods |
 | `LOG_LEVEL` | `info` | Log level: `trace`, `debug`, `info`, `warn`, `error`, `fatal` |
 | `HEALTH_LOG_LEVEL` | `warn` | Log level for the `/health` endpoint (set to `silent` to suppress entirely) |
 | `LOG_TRANSPORT` | (none) | Log transport target (see below) |

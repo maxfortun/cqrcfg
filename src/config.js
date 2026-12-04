@@ -109,6 +109,13 @@ export const config = {
     // Maximum nesting depth when resolving ___import tags
     maxDepth: parseInt(process.env.IMPORT_MAX_DEPTH, 10) || 10,
   },
+  cors: {
+    // Comma-separated allowed origins, or '*' for any origin (default)
+    origins: (process.env.CORS_ORIGINS || '*').split(',').map(o => o.trim()).filter(Boolean),
+    // Comma-separated allowed HTTP methods (default: all)
+    methods: (process.env.CORS_METHODS || 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS')
+      .split(',').map(m => m.trim().toUpperCase()).filter(Boolean),
+  },
   logLevel: process.env.LOG_LEVEL || 'info',
   healthLogLevel: process.env.HEALTH_LOG_LEVEL || 'warn',
   shutdownDelay: parseInt(process.env.SHUTDOWN_DELAY, 10) || 0,
