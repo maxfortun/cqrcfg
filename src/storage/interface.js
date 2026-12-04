@@ -165,6 +165,29 @@ export class StorageInterface {
     throw new Error('Not implemented');
   }
 
+  /**
+   * Update many documents in one operation.
+   * transform(data) receives a copy of each document's data and returns the new
+   * data, or null to skip it. Backends that can batch (git: one commit and push)
+   * override this; the default updates one document at a time.
+   * @returns {Promise<{ updated: {path: string, data: Object}[], skipped: string[], revision: string|null }>}
+   */
+  async bulkUpdate(paths, transform, options = {}) {
+    const updated = [];
+    const skipped = [];
+    for (const path of paths) {
+      const doc = await this.getByPath(path);
+      const next = doc ? transform(structuredClone(doc.data)) : null;
+      if (next === null) {
+        skipped.push(path);
+        continue;
+      }
+      await this.upsert(path, next, options);
+      updated.push({ path, data: next });
+    }
+    return { updated, skipped, revision: null };
+  }
+
   async listPaths(pathPrefix) {
     throw new Error('Not implemented');
   }

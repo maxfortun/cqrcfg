@@ -434,6 +434,39 @@ export class GitStorage extends StorageInterface {
     });
   }
 
+  // One lock, one commit, one push for the whole batch. The commit message
+  // lists every file changed.
+  async bulkUpdate(paths, transform, options = {}) {
+    return this._withLock(async () => {
+      await this._pullIfNeeded();
+
+      const updated = [];
+      const skipped = [];
+
+      for (const path of paths) {
+        const filePath = this._pathToFile(path);
+        const content = await this._readJsonFile(filePath);
+        const next = content ? transform(structuredClone(content.data)) : null;
+        if (next === null) {
+          skipped.push(path);
+          continue;
+        }
+        await this._writeJsonFile(filePath, { data: next, updatedAt: new Date().toISOString() });
+        updated.push({ path, data: next });
+      }
+
+      let revision = null;
+      if (updated.length > 0) {
+        const noun = updated.length === 1 ? 'config' : 'configs';
+        const message = `Bulk update ${updated.length} ${noun}\n\n${updated.map((u) => `- ${u.path}`).join('\n')}`;
+        await this._commitAndPush(message, options.author);
+        revision = await this._git(['rev-parse', 'HEAD']);
+      }
+
+      return { updated, skipped, revision };
+    });
+  }
+
   async deleteByPrefix(pathPrefix, options = {}) {
     return this._withLock(async () => {
       await this._pullIfNeeded();
